@@ -10,9 +10,7 @@ interface Props {
   a: number;
   b: number | null;
   range: YearRange;
-  onA: (index: number) => void;
   onB: (index: number | null) => void;
-  onClose: () => void;
 }
 export default function ComparePanel({ data, a, b, range, onB }: Props) {
   const first = useMemo(
@@ -65,19 +63,19 @@ export default function ComparePanel({ data, a, b, range, onB }: Props) {
           <div className="comparison-metric" key={key}>
             <span>{LAYERS[key].short}</span>
             <div>
-              <i style={{ width: `${(va / max) * 100}%` }} />
+              <i style={{ transform: `scaleX(${va / max})` }} />
               <strong>{fmt(va)}</strong>
             </div>
             <div>
-              <i style={{ width: `${(vb / max) * 100}%` }} />
+              <i style={{ transform: `scaleX(${vb / max})` }} />
               <strong>{second ? fmt(vb) : "—"}</strong>
             </div>
           </div>
         );
       })}
       <p className="ranking-note">
-        Record counts, {range[0]}–{range[1]}. Each pair shares a scale.
-        Neighborhoods differ in size; counts are not rates.
+        Record counts, {range[0]}–{range[1]}. Each pair shares a scale. Bigger
+        neighborhoods may have more records because they have more properties.
       </p>
     </div>
   );

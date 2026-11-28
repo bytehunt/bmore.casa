@@ -6,6 +6,7 @@ import {
   Map as MLMap,
   NavigationControl,
   setWorkerUrl,
+  setWorkerCount,
   type GeoJSONSource,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -21,6 +22,8 @@ import {
   type LayerKey,
 } from "@/lib/geo/constants";
 import type { CityData, PointSet, RecordRef } from "@/lib/data/types";
+import { mapPadding } from "@/lib/geo/viewport";
+import { toPointSet } from "@/lib/data/load";
 import { fmt, hexFullMax, type YearRange } from "@/lib/data/stats";
 
 export type ViewMode = "columns" | "records";
@@ -31,7 +34,9 @@ export type CameraCommand =
   | { kind: "point"; position: [number, number]; nonce: number };
 
 interface Props {
-  data: CityData;
+  data: CityData | null;
+  focused: boolean;
+  onUnavailable: () => void;
   active: Record<LayerKey, boolean>;
   range: YearRange;
   mode: ViewMode;
@@ -63,9 +68,29 @@ const MAX_COLUMN_M = 2200;
 // permits at the base so the three vacancy-related layers stay visible on top
 const STACK_ORDER: LayerKey[] = ["permit", "demolition", "rehab", "vacant"];
 
+const emptyPoints = (layer: LayerKey) =>
+  toPointSet(layer, {
+    lon: [],
+    lat: [],
+    date: [],
+    address: [],
+    blocklot: [],
+    id: [],
+  });
+const EMPTY_MAP: Pick<CityData, "hex" | "neighborhoods" | "points"> = {
+  hex: { radiusMeters: 160, cells: [], rows: [] },
+  neighborhoods: { type: "FeatureCollection", features: [] },
+  points: {
+    vacant: emptyPoints("vacant"),
+    rehab: emptyPoints("rehab"),
+    demolition: emptyPoints("demolition"),
+  },
+};
+
 export default function CityMap(props: Props) {
   const {
-    data,
+    data: loadedData,
+    focused,
     active,
     range,
     mode,
@@ -75,7 +100,10 @@ export default function CityMap(props: Props) {
     selectedRecord,
     camera,
   } = props;
+  const data = loadedData ?? EMPTY_MAP;
   const container = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState<[number, number]>([1200, 800]);
+  const coarse = useRef(false);
   const mapRef = useRef<MLMap | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const callbacks = useRef(props);
@@ -93,6 +121,12 @@ export default function CityMap(props: Props) {
 
     // v6 looks for its worker next to import.meta.url, which the bundler rewrites; see scripts/copy-maplibre-worker.mjs
     setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+    setWorkerCount(2);
+    coarse.current = window.matchMedia("(pointer: coarse)").matches;
+    const pixelRatio = Math.min(
+      window.devicePixelRatio || 1,
+      coarse.current ? 1.5 : 2,
+    );
 
     resolveMapStyle().then(({ style, attribution }) => {
       if (cancelled || !container.current) return;
@@ -105,6 +139,8 @@ export default function CityMap(props: Props) {
           maxZoom: 18.5,
           maxPitch: 70,
           attributionControl: false,
+          pixelRatio,
+          canvasContextAttributes: { antialias: false },
         });
       } catch {
         setMapError(true);
@@ -130,10 +166,15 @@ export default function CityMap(props: Props) {
       );
       m.addControl(
         new NavigationControl({ visualizePitch: true }),
-        "bottom-right",
+        "top-right",
       );
 
-      const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
+      const overlay = new MapboxOverlay({
+        interleaved: false,
+        layers: [],
+        useDevicePixels: pixelRatio,
+      });
+      m.getCanvas().setAttribute("aria-describedby", "map-instructions");
       overlayRef.current = overlay;
       m.addControl(overlay);
 
@@ -143,7 +184,11 @@ export default function CityMap(props: Props) {
         const firstSymbol = m
           .getStyle()
           .layers.find((l) => l.type === "symbol")?.id;
-        m.addSource("nbhd", { type: "geojson", data: data.neighborhoods });
+        m.addSource("nbhd", {
+          type: "geojson",
+          data:
+            callbacks.current.data?.neighborhoods ?? EMPTY_MAP.neighborhoods,
+        });
         m.addLayer(
           {
             id: "nbhd-fill",
@@ -218,7 +263,7 @@ export default function CityMap(props: Props) {
         const picked = overlay.pickObject({
           x: e.point.x,
           y: e.point.y,
-          radius: 6,
+          radius: coarse.current ? 14 : 6,
         });
         if (
           picked?.layer?.id.startsWith("pts-") &&
@@ -230,7 +275,15 @@ export default function CityMap(props: Props) {
           });
           return;
         }
-        const feature = m.queryRenderedFeatures(e.point, {
+        if (!m.getLayer("nbhd-fill")) return;
+        const column =
+          picked?.layer?.id === "hex-columns"
+            ? (picked.object as Segment)
+            : null;
+        const location = column
+          ? m.project([column.position[0], column.position[1]])
+          : e.point;
+        const feature = m.queryRenderedFeatures(location, {
           layers: ["nbhd-fill"],
         })[0];
         callbacks.current.onSelectRecord(null);
@@ -252,17 +305,29 @@ export default function CityMap(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Camera stays centered inside its own panel, including after a responsive resize.
+  // Fit the map into the space around the controls, on phones and desktops.
+  const firstCamera = useRef(true);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)")
-      .matches
-      ? 0
-      : 850;
-    const padding = { top: 35, bottom: 35, left: 35, right: 35 };
+    const immediate =
+      firstCamera.current ||
+      document.documentElement.dataset.keyboard === "true" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    firstCamera.current = false;
+    const duration = immediate ? 0 : 500;
+    const padding = mapPadding(viewport[0], viewport[1], focused);
+    // Reset persistent padding before fitBounds: fitBounds adds its own padding.
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    const pitch = mode === "columns" ? 50 : 30;
     if (camera.kind === "city") {
-      map.flyTo({ ...CITY_VIEW, padding, duration });
+      map.fitBounds(
+        [
+          [-76.718, 39.21],
+          [-76.525, 39.375],
+        ],
+        { padding, pitch, bearing: -14, maxZoom: 12, duration },
+      );
     } else if (camera.kind === "bounds") {
       const [w, s, e, n] = camera.bbox;
       map.fitBounds(
@@ -270,22 +335,42 @@ export default function CityMap(props: Props) {
           [w, s],
           [e, n],
         ],
-        { padding: 50, pitch: 45, maxZoom: 16, duration },
+        { padding, pitch, maxZoom: 15.3, duration },
       );
     } else {
       map.flyTo({
         center: camera.position,
         zoom: 16.2,
-        pitch: 45,
+        pitch,
         padding,
         duration,
       });
     }
-  }, [camera, ready]);
+  }, [camera, ready, viewport, focused]);
+
+  useEffect(() => {
+    if (!mapRef.current || !ready) return;
+    const reduced =
+      document.documentElement.dataset.keyboard === "true" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    mapRef.current.easeTo({
+      pitch: mode === "columns" ? 50 : 30,
+      duration: reduced ? 0 : 250,
+    });
+  }, [mode, ready]);
 
   useEffect(() => {
     if (!container.current) return;
-    const observer = new ResizeObserver(() => mapRef.current?.resize());
+    const observer = new ResizeObserver(([entry]) => {
+      mapRef.current?.resize();
+      const width = Math.round(entry.contentRect.width),
+        height = Math.round(entry.contentRect.height);
+      setViewport((current) =>
+        current[0] === width && current[1] === height
+          ? current
+          : [width, height],
+      );
+    });
     observer.observe(container.current);
     return () => observer.disconnect();
   }, []);
@@ -403,21 +488,17 @@ export default function CityMap(props: Props) {
             shininess: 22,
             specularColor: [40, 60, 80],
           },
-          transitions: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? {}
-            : {
-                getElevation: { duration: 350 },
-                getPosition: { duration: 350 },
-              },
+          // Cell arrays change with the filters. Update counts immediately so
+          // interpolation never makes records appear to move between places.
           onHover: (info: PickingInfo<Segment>) => {
+            if (coarse.current) return;
             if (!info.object) return setHover(null);
             const entry = cellCounts.get(info.object.cell);
             if (!entry) return setHover(null);
             setHover({
               x: info.x,
               y: info.y,
-              title: `${data.hex.radiusMeters * 2} m hex cell · ${range[0]}–${range[1]}`,
+              title: `Records in this small area · ${range[0]}–${range[1]}`,
               lines: LAYER_ORDER.filter((k) => active[k] && entry[k]).map(
                 (k) => ({
                   color: LAYERS[k].hex,
@@ -435,18 +516,19 @@ export default function CityMap(props: Props) {
         const indices = pointIndices[key];
         if (!set || !indices) continue;
         const [r, g, b] = LAYERS[key].color;
-        layers.push(
-          new ScatterplotLayer<number>({
-            id: `glow-${key}`,
-            data: indices,
-            getPosition: (i) => [set.lon[i], set.lat[i]],
-            getRadius: 16,
-            radiusMinPixels: 3,
-            radiusMaxPixels: 26,
-            getFillColor: [r, g, b, key === "permit" ? 14 : 34],
-            updateTriggers: { getPosition: set },
-          }),
-        );
+        if (!coarse.current)
+          layers.push(
+            new ScatterplotLayer<number>({
+              id: `glow-${key}`,
+              data: indices,
+              getPosition: (i) => [set.lon[i], set.lat[i]],
+              getRadius: 16,
+              radiusMinPixels: 3,
+              radiusMaxPixels: 26,
+              getFillColor: [r, g, b, key === "permit" ? 14 : 34],
+              updateTriggers: { getPosition: set },
+            }),
+          );
         layers.push(
           new ScatterplotLayer<number>({
             id: `pts-${key}`,
@@ -454,7 +536,7 @@ export default function CityMap(props: Props) {
             pickable: true,
             getPosition: (i) => [set.lon[i], set.lat[i]],
             getRadius: 5,
-            radiusMinPixels: key === "permit" ? 1.6 : 1.9,
+            radiusMinPixels: coarse.current ? 3 : key === "permit" ? 1.6 : 1.9,
             radiusMaxPixels: 9,
             // a dark rim keeps the dots legible against bright rooftops
             stroked: false,
@@ -463,6 +545,7 @@ export default function CityMap(props: Props) {
             getFillColor: [r, g, b, key === "permit" ? 190 : 235],
             updateTriggers: { getPosition: set },
             onHover: (info: PickingInfo<number>) => {
+              if (coarse.current) return;
               if (typeof info.object !== "number") return setHover(null);
               const i = info.object;
               setHover({
@@ -508,9 +591,9 @@ export default function CityMap(props: Props) {
           data: labelData,
           getPosition: (d) => d.center,
           getText: (d) => d.name,
-          getSize: 11.5,
-          sizeMinPixels: 10,
-          sizeMaxPixels: 13,
+          getSize: 14,
+          sizeMinPixels: 12,
+          sizeMaxPixels: 16,
           getColor: [196, 214, 232, 215],
           fontFamily: "Inter, system-ui, sans-serif",
           fontWeight: 600,
@@ -545,7 +628,10 @@ export default function CityMap(props: Props) {
   ]);
 
   // drop stale tooltips when the scene changes under the cursor
-  useEffect(() => setHover(null), [mode, activeKey, selectedNeighborhood]);
+  useEffect(
+    () => setHover(null),
+    [mode, activeKey, selectedNeighborhood, range],
+  );
 
   return (
     <div className="absolute inset-0">
@@ -557,12 +643,21 @@ export default function CityMap(props: Props) {
       />
       {!ready && (
         <div className="map-loading" role="status">
-          {mapError
-            ? "Your browser could not start the 3D map. You can still explore every neighborhood and chart below."
-            : "Bringing Baltimore into focus…"}
+          {mapError ? (
+            <>
+              <strong>The 3D map is not available in this browser.</strong>
+              <span>You can still explore every place and number.</span>
+              <button onClick={props.onUnavailable}>Explore places</button>
+            </>
+          ) : (
+            <>
+              <span className="loading-orbit" aria-hidden="true" />
+              <span>Bringing Baltimore into view…</span>
+            </>
+          )}
         </div>
       )}
-      {hover && (
+      {hover && !coarse.current && (
         <div
           className="glass pointer-events-none absolute z-20 max-w-64 rounded-lg px-3 py-2 text-xs"
           style={{

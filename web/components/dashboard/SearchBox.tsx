@@ -24,10 +24,14 @@ export default function SearchBox({
   data,
   permits,
   onSelect,
+  onRequestRecords,
+  recordsStatus = "ready",
 }: {
   data: CityData;
   permits: PointSet | null;
   onSelect: (hit: SearchHit) => void;
+  onRequestRecords?: () => void;
+  recordsStatus?: "idle" | "loading" | "ready" | "error";
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -106,10 +110,14 @@ export default function SearchBox({
               : undefined
           }
           value={query}
-          placeholder="Find an address or neighborhood"
-          onFocus={() => setOpen(true)}
+          placeholder="Find a neighborhood or address"
+          onFocus={() => {
+            setOpen(true);
+            onRequestRecords?.();
+          }}
           onChange={(event) => {
             setQuery(event.target.value);
+            if (event.target.value.trim().length >= 3) onRequestRecords?.();
             setCursor(-1);
             setOpen(true);
           }}
@@ -156,7 +164,11 @@ export default function SearchBox({
         >
           {rows.length === 0 ? (
             <p role="status">
-              No matching records. Try a street or neighborhood name.
+              {recordsStatus === "loading"
+                ? "Loading address records… Neighborhood search is ready."
+                : recordsStatus === "error"
+                  ? "Address search couldn’t load. Try again, or choose a neighborhood."
+                  : "No matches. Try a street or neighborhood name."}
             </p>
           ) : (
             rows.map((row, i) => (

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { LAYER_ORDER, LAYERS, type LayerKey } from "@/lib/geo/constants";
 import { fmt, type LayerSeries, type YearRange } from "@/lib/data/stats";
 import type { CityData } from "@/lib/data/types";
@@ -22,125 +21,91 @@ export default function Trends({
   onMetric: (key: LayerKey) => void;
   onYear: (year: number) => void;
 }) {
-  const [hover, setHover] = useState<number | null>(null);
   const values = series.byLayer[metric];
   const max = Math.max(1, ...values);
-  const ceiling = Math.ceil(max / 4) * 4;
   const start = Number(data.summary.datasets[metric].dateRange[0].slice(0, 4));
   const end = Number(data.summary.datasets[metric].dateRange[1].slice(0, 4));
   const peak = values.indexOf(Math.max(...values));
-  const hasRecords = values.some((value) => value > 0);
   return (
-    <section className="surface trends-panel" aria-label="Annual records chart">
-      <div className="trends-top">
-        <div>
-          <div className="eyebrow">THE LONG VIEW · {scope}</div>
-          <h2>Find the rhythm in the records</h2>
-        </div>
-        <div className="chart-tabs">
+    <section className="trends-panel" aria-label="Records by year">
+      <div className="panel-intro">
+        <span className="eyebrow">THE NUMBERS, MADE VISIBLE</span>
+        <h2>Which years stand out?</h2>
+        <p>
+          A longer bar means more records. Tap a year to show it on the map.
+        </p>
+      </div>
+      <label className="field-label">
+        Choose a record type
+        <select
+          value={metric}
+          onChange={(event) => onMetric(event.target.value as LayerKey)}
+        >
           {LAYER_ORDER.map((key) => (
-            <button
-              key={key}
-              onClick={() => {
-                onMetric(key);
-                setHover(null);
-              }}
-              aria-pressed={metric === key}
-              className={metric === key ? "selected" : ""}
-            >
-              <i style={{ background: LAYERS[key].hex }} />
+            <option key={key} value={key}>
               {LAYERS[key].short}
-            </button>
+            </option>
           ))}
-        </div>
-      </div>
-      <div className="chart-layout">
-        <div className="annual-chart">
-          <div className="chart-axis">
-            {[1, 0.75, 0.5, 0.25, 0].map((part) => (
-              <span key={part}>{fmt(ceiling * part)}</span>
-            ))}
-          </div>
-          <div className="chart-plot">
-            <div className="chart-grid">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <i key={i} />
-              ))}
-            </div>
-            <div className="chart-bars">
-              {series.years.map((year, index) => {
-                const covered = year >= start && year <= end;
-                const selected = year >= range[0] && year <= range[1];
-                return (
-                  <button
-                    key={year}
-                    className={`annual-bar ${selected ? "in-range" : "outside-range"}`}
-                    onClick={() => onYear(year)}
-                    onMouseEnter={() => setHover(index)}
-                    onMouseLeave={() => setHover(null)}
-                    onFocus={() => setHover(index)}
-                    onBlur={() => setHover(null)}
-                    aria-label={`${year}: ${covered ? fmt(values[index]) + " " + LAYERS[metric].short : "outside source coverage"}. Filter to this year.`}
-                    style={
-                      { "--layer": LAYERS[metric].hex } as React.CSSProperties
-                    }
-                  >
-                    <span
-                      className="bar-body"
-                      style={{
-                        height: `${covered ? Math.max(values[index] > 0 ? 1 : 0, (values[index] / ceiling) * 100) : 0}%`,
-                      }}
-                    />
-                    {hover === index && (
-                      <span className="bar-tooltip">
-                        {year}
-                        <strong>
-                          {covered ? fmt(values[index]) : "Not covered"}
-                        </strong>
-                      </span>
-                    )}
-                    <span className="bar-year">
-                      {index % 2 === 0 || index === series.years.length - 1
-                        ? String(year).slice(2)
-                        : ""}
-                    </span>
-                    {!covered && <span className="no-coverage" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-        <div className="chart-callout">
-          <span className="eyebrow">
-            {hover !== null
-              ? "YEAR IN FOCUS"
-              : hasRecords
-                ? "PEAK RECORD YEAR"
-                : "NO RECORDED ACTIVITY"}
-          </span>
-          <strong>
-            {hover !== null || hasRecords ? series.years[hover ?? peak] : "—"}
-          </strong>
-          <span className="callout-value" style={{ color: LAYERS[metric].hex }}>
-            {hover !== null &&
-            (series.years[hover] < start || series.years[hover] > end)
-              ? "Outside coverage"
-              : `${fmt(values[hover ?? peak])} ${LAYERS[metric].short.toLowerCase()}`}
-          </span>
+        </select>
+      </label>
+      <div className="chart-summary">
+        <span>{scope}</span>
+        {values.some((value) => value > 0) ? (
           <p>
-            {metric === "vacant"
-              ? "Issue years of notices still open in this snapshot. This is not a history of vacant buildings."
-              : `Source coverage: ${start}–${end}. ${end === data.summary.yearRange[1] ? `${end} is incomplete.` : ""}`}
+            <strong>{series.years[peak]}</strong> has the most records:{" "}
+            <strong style={{ color: LAYERS[metric].hex }}>
+              {fmt(values[peak])}
+            </strong>
+            .
           </p>
-        </div>
+        ) : (
+          <p>No records of this type were found for this place.</p>
+        )}
       </div>
-      <div className="chart-bottom">
-        <span>
-          Records by {LAYERS[metric].dateLabel.toLowerCase()} year ·{" "}
-          {series.years[0]}–{series.years.at(-1)}
-        </span>
-        <span>Hover for details. Click a bar to filter the atlas.</span>
+      <div
+        className="year-bar-list"
+        aria-label={`${LAYERS[metric].short} each year in ${scope}`}
+      >
+        {series.years
+          .filter((year) => year >= start && year <= end)
+          .map((year) => {
+            const value = values[series.years.indexOf(year)],
+              selected = year >= range[0] && year <= range[1];
+            return (
+              <button
+                key={year}
+                className={`year-bar-row ${selected ? "in-range" : "outside-range"}`}
+                onClick={() => onYear(year)}
+                aria-label={`Show ${year}: ${fmt(value)} ${LAYERS[metric].short}${year === end && end === data.summary.yearRange[1] ? ", partial year" : ""}`}
+                aria-pressed={selected}
+              >
+                <span>
+                  {year}
+                  {year === end && end === data.summary.yearRange[1] ? "*" : ""}
+                </span>
+                <span className="year-bar-track">
+                  <i
+                    style={{
+                      background: LAYERS[metric].hex,
+                      transform: `scaleX(${value / max})`,
+                    }}
+                  />
+                </span>
+                <strong>{fmt(value)}</strong>
+              </button>
+            );
+          })}
+      </div>
+      <p className="small-note">
+        * {data.summary.yearRange[1]} is an unfinished year in this snapshot.
+        This source covers {start}–{end}; earlier years are not counted as zero.
+      </p>
+      <div className="plain-note">
+        <p>
+          {metric === "vacant"
+            ? "These are the issue years of notices still open when the data was saved. They do not show how many buildings were empty in each past year."
+            : "Years follow the dates on the city’s records. The sources cover different periods, so compare them carefully."}
+        </p>
       </div>
     </section>
   );

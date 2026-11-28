@@ -1,6 +1,6 @@
 # bmore.casa
 
-An interactive atlas of Baltimore’s housing records. Explore 279 neighborhoods through a 3D density map, searchable individual records, neighborhood comparisons, annual charts, and downloadable data.
+An interactive atlas of Baltimore’s housing records that opens directly onto a full-screen 3D map. Explore 279 neighborhoods through searchable individual records, neighborhood comparisons, annual charts, and downloadable data.
 
 Built with Next.js, TypeScript, MapLibre GL, and deck.gl. The production build is a **static website**: no Python, notebooks, API keys, database, or application server required.
 
@@ -54,13 +54,16 @@ Alternatively, build locally and copy `web/out/` to a static directory on your s
 
 ## Exploring the atlas
 
-- **Layer cards** toggle open notices, rehab permits, demolitions, and building permits on the map.
-- **3D density / Records** switches between spatial count columns and individual clickable records.
-- **Search** finds neighborhoods and addresses. Individual building permits load when that layer and a neighborhood are selected.
-- **Neighborhood spotlight** ranks areas by counts or records per 1,000 parcels. Comparison shows two areas on matched scales.
-- **Timeline** filters counts, map records, rankings, comparisons, annual bars, and CSV exports. Playback reveals successive years. Clicking an annual bar filters to that year.
-- **Export data** downloads one CSV row per neighborhood, with four separate record counts, the year range, parcel counts, and snapshot timestamp.
-- **Behind the data** explains source definitions and limitations. It links to the city’s original layers.
+- **The map is the home screen.** Taller colored stacks mean more records, not taller buildings. Tap a neighborhood to explore it. The camera frames the city around the controls on desktop, phones, and tablets.
+- **Layers, Places, Years, and Charts** live in a desktop side panel or a mobile bottom dock. Mobile details open in a scrollable sheet with a visible “Back to map” button. Hide the panels for a clear map.
+- **Layers** toggle empty-building notices, reuse permits, city demolitions, and building permits. Plain-language explanations preserve the official source definitions and caveats.
+- **3D stacks / Record dots** switches between spatial counts and individual clickable records. **Search** finds neighborhoods and addresses.
+- **Places** ranks areas by counts or records per 1,000 parcels. Comparison shows two areas on matched scales.
+- **Years** filters map records, counts, rankings, comparisons, charts, and CSV exports. User-started playback reveals successive years and pauses when the tab is hidden. Tap a chart’s year row to see that year on the map.
+- **Download data** exports one CSV row per neighborhood, with four separate record counts, the year range, parcel counts, and snapshot timestamp. It is also available inside the help guide on mobile.
+- **How to explore** explains the controls. **Sources & limits** links to the city’s original datasets.
+
+The first view fetches only the summary, annual aggregates, neighborhood geometry, and hex counts. Address records load when search or Record dots is used; individual building permits load for the selected neighborhood. Touch devices use a lower rendering pixel ratio, larger dot hit areas, and fewer rendering layers. Controls support keyboard navigation, native dialog focus management, and reduced-motion preferences; panels move only in response to an action.
 
 The keyless street basemap uses OpenFreeMap. If the style cannot be loaded, the map falls back to local neighborhood boundaries. `?basemap=off` forces that fallback. A WebGL-capable browser is needed for the 3D map; the charts and neighborhood controls remain usable without it.
 
