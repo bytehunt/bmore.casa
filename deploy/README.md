@@ -5,11 +5,13 @@ The atlas exports static files to `web/out`. No notebooks, API keys, Python proc
 ## Vercel
 
 1. Import the repository into Vercel.
-2. Keep Root Directory set to `.` (repository root).
-3. Use the included root `vercel.json`; it sets the framework to Other, installs in `web`, runs the Next.js static build, and publishes `web/out`.
+2. Set Root Directory to `web` (recommended) or `.` (repository root). Both have a matching `vercel.json`.
+3. Use the included configuration and clear any custom command overrides. For `web`, installation is `bun install --frozen-lockfile`, building is `bun run build`, and output is `out`. For `.`, the commands start with `cd web &&` and output is `web/out`. Both use the Other framework preset and a static Next.js export.
 4. Deploy. Optionally set `SITE_URL` to your production origin before building to customize canonical and social-card URLs.
 
-For CLI deployment, authenticate Vercel and run `vercel --prod` from the repository root. This repository does not include Vercel credentials or a pre-linked project.
+If the build says `cd: web: No such file or directory`, the project is already running inside `web` but has commands intended for the repository root. Use `web/vercel.json`, or change Root Directory to `.`. Node.js is pinned to `24.x` to prevent automatic major-version upgrades.
+
+For CLI deployment, authenticate Vercel and run `vercel --prod` from the directory matching the linked project's root. This repository does not include Vercel credentials or a pre-linked project.
 
 ## VPS with Docker and an existing Caddy proxy
 
@@ -36,7 +38,7 @@ For updates, pull the new source and run `docker compose up -d --build` again.
 
 ## VPS without Docker
 
-Build using Node.js 22+ and Bun 1.4.2:
+Build using Node.js 24 and Bun 1.4.2:
 
 ```sh
 cd web

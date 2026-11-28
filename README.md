@@ -6,7 +6,7 @@ Built with Next.js, TypeScript, MapLibre GL, and deck.gl. The production build i
 
 ## Run locally
 
-Requires Node.js 22+ and Bun 1.4.2.
+Requires Node.js 24 and Bun 1.4.2.
 
 ```sh
 cd web
@@ -27,11 +27,18 @@ bun run start
 
 ## Deploy on Vercel
 
-Import this repository into Vercel. Keep **Root Directory at the repository root (`.`)**. The root `vercel.json` defines installation, building, and the `web/out` output directory; the framework setting is intentionally **Other** because this is a static export.
+Import this repository into Vercel. **Root Directory can be `web` (recommended) or the repository root (`.`)**. Each directory has its own `vercel.json` with commands and an output path relative to that directory. The framework setting is intentionally **Other** because this is a static export.
+
+| Root Directory | Install command | Build command | Output directory |
+|---|---|---|---|
+| `web` | `bun install --frozen-lockfile` | `bun run build` | `out` |
+| `.` | `cd web && bun install --frozen-lockfile` | `cd web && bun run build` | `web/out` |
+
+Use the included configuration instead of copying commands between the two roots. If an existing project has command overrides, clear them so the matching `vercel.json` takes effect. The app pins Node.js to `24.x`.
 
 No environment variables are required. Set the optional build variable `SITE_URL` to your production origin if you want canonical and social-card URLs to use a domain other than `https://bmore.casa`.
 
-You can also run `vercel --prod` from the repository root after authenticating the Vercel CLI. Do not choose `web` as the root when using the included root configuration.
+You can also run `vercel --prod` from either directory after authenticating the Vercel CLI; link it to a project using the corresponding root.
 
 ## Host on a VPS
 
@@ -84,6 +91,7 @@ web/lib/data/             Typed data loading, metrics, CSV export, tests
 web/public/data/          Versioned public-data snapshot
 web/scripts/              Map worker setup and static preview server
 vercel.json               Vercel configuration (repository root)
+web/vercel.json           Vercel configuration (web project root)
 Dockerfile + compose.yml  Static Caddy container for a VPS
 deploy/                   Caddy configurations and deployment guide
 ```
