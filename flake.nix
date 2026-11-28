@@ -22,14 +22,11 @@
           packages = with pkgs; [
             bun
             typescript-language-server
-            astro-language-server
             tailwindcss-language-server
             harper # Spelling check
             rumdl # Markdown formating and check
             nodejs
 
-            ffmpeg
-            uv
           ];
 
           buildInputs = with pkgs; [ pkg-config ];

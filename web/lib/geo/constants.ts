@@ -56,7 +56,7 @@ export const LAYERS: Record<LayerKey, LayerMeta> = {
   },
 };
 
-/** Index into aggregates/hex `types` -> layer. Mirrors ACTIVITY_TYPES in process.py. */
+/** Index into aggregates/hex `types` -> layer. Matches the shipped aggregate schema. */
 export const ACTIVITY_TYPES = [
   "vacant",
   "rehab",

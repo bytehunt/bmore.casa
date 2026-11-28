@@ -6,27 +6,19 @@
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",
-    "data:refresh": "uv run --project ../notebook bmore-casa refresh",
-    "notebook": "uv run --project ../notebook marimo run ../notebook/baltimore.py"
+    "test": "bun test"
   },
   "dependencies": {
-    "3d-tiles-renderer": "^0.5.3",
-    "@deck.gl/aggregation-layers": "^9.4.0",
     "@deck.gl/core": "^9.4.0",
-    "@deck.gl/extensions": "^9.4.0",
-    "@deck.gl/geo-layers": "^9.4.0",
     "@deck.gl/layers": "^9.4.0",
     "@deck.gl/mapbox": "^9.4.0",
-    "@deck.gl/mesh-layers": "^9.4.0",
-    "@loaders.gl/3d-tiles": "^4.5.1",
     "lucide-react": "^1.47.0",
     "maplibre-gl": "^6.10.0",
     "next": "^16.3.5",
     "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "three": "^0.186.0"
+    "react-dom": "^19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
@@ -34,9 +26,12 @@
     "@types/node": "^26.6.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.186.0",
     "postcss": "^8.5.28",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2"
-  }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.4.2"
 }

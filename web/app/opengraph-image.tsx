@@ -1,3 +1,5 @@
+export const dynamic = "force-static";
+
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
@@ -27,7 +29,7 @@ export default async function OpenGraphImage() {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#060a14", backgroundImage: "radial-gradient(circle at 85% 0%, rgba(77,214,232,0.22), rgba(6,10,20,0) 55%)", color: "#f8fafc", fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", flexDirection: "column", padding: "56px 64px 0" }}>
-          <div style={{ display: "flex", fontSize: 22, letterSpacing: 6, color: "#67e8f9" }}>A CIVIC DATA TWIN · HOPHACKS 2026</div>
+          <div style={{ display: "flex", fontSize: 22, letterSpacing: 6, color: "#67e8f9" }}>BALTIMORE · AN OPEN DATA ATLAS</div>
           <div style={{ display: "flex", marginTop: 14, fontSize: 118, fontWeight: 700, letterSpacing: 8, lineHeight: 1 }}>
             BMORE<span style={{ color: "#67e8f9" }}>.CASA</span>
           </div>
